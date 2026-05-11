@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Plenum — Continuous Knowledge Field</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#05050f;color:#e0e0e0;font-family:system-ui;overflow:hidden;height:100vh}
+#canvas{position:fixed;top:0;left:0;width:100%;height:100%}
+#title{position:fixed;top:20px;left:24px;z-index:10}
+#title h1{font-size:1.2em;color:#ffd700;letter-spacing:2px}
+#title p{font-size:0.75em;color:#666;margin-top:2px}
+#stats{position:fixed;top:20px;right:24px;z-index:10;text-align:right}
+#stats .num{font-size:1.8em;color:#ffd700;font-weight:bold}
+#stats .lbl{font-size:0.7em;color:#666}
+#info{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);z-index:10;
+  background:rgba(10,10,30,0.9);border:1px solid #333;border-radius:12px;padding:16px 24px;
+  width:90%;max-width:500px;display:none;backdrop-filter:blur(8px)}
+#info .room-name{color:#ffd700;font-weight:bold;font-size:1.1em}
+#info .room-meta{color:#888;font-size:0.85em;margin:4px 0}
+#info .room-eps{font-size:1.3em;margin:4px 0}
+#legend{position:fixed;bottom:30px;right:24px;z-index:10;font-size:0.7em;color:#555;text-align:right}
+#legend span{margin:0 4px}
+.green{color:#44ff44}.yellow{color:#ffaa00}.red{color:#ff4444}.gold{color:#ffd700}
+@keyframes pulse{0%{opacity:0.4}50%{opacity:1}100%{opacity:0.4}}
+.alert{animation:pulse 2s infinite}
+</style></head><body>
+<div id="title"><h1>✦ THE PLENUM</h1><p>continuous knowledge field</p></div>
+<div id="stats"><div class="num" id="tileCount">-</div><div class="lbl">knowledge tiles</div></div>
+<canvas id="canvas"></canvas>
+<div id="info"><div class="room-name" id="infoName"></div><div class="room-eps" id="infoEps"></div><div class="room-meta" id="infoMeta"></div></div>
+<div id="legend"><span class="green">● stable</span> <span class="yellow">● approaching</span> <span class="red">● emergent</span></div>
+<script>
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+let stars=[], emergence=[], anim=0;
+
+function resize(){canvas.width=window.innerWidth;canvas.height=window.innerHeight}
+window.addEventListener('resize',resize); resize();
+
+function drawStar(x,y,radius,brightness,color,label,emergent){
+    const r=radius*(0.5+0.5*brightness);
+    const grad=ctx.createRadialGradient(x,y,0,x,y,r*3);
+    grad.addColorStop(0,color);
+    grad.addColorStop(0.3,color+'88');
+    grad.addColorStop(1,'transparent');
+    ctx.fillStyle=grad;
+    ctx.beginPath();ctx.arc(x,y,r*3,0,Math.PI*2);ctx.fill();
+    
+    ctx.fillStyle=color;
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    
+    if(emergent){
+        ctx.strokeStyle='#ff444466';
+        ctx.lineWidth=2;
+        ctx.beginPath();ctx.arc(x,y,r*2+Math.sin(anim)*4,0,Math.PI*2);ctx.stroke();
+    }
+    
+    if(label && r>4){
+        ctx.fillStyle='#ffffffaa';ctx.font='10px system-ui';ctx.textAlign='center';
+        ctx.fillText(label,x,y+r+14);
+    }
+}
+
+function drawField(){
+    if(stars.length<2)return;
+    for(let i=0;i<stars.length;i++){
+        for(let j=i+1;j<stars.length;j++){
+            const a=stars[i],b=stars[j];
+            const dx=a.x-b.x,dy=a.y-b.y;
+            const dist=Math.sqrt(dx*dx+dy*dy);
+            if(dist<0.2){
+                const glow=Math.min(a.brightness,b.brightness)*(1-dist/0.2);
+                ctx.strokeStyle=`rgba(100,100,255,${glow*0.15})`;
+                ctx.lineWidth=glow*2;
+                ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+            }
+        }
+    }
+}
+
+function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    anim+=0.03;
+    
+    // Background stars
+    ctx.fillStyle='#ffffff08';
+    for(let i=0;i<80;i++){
+        const sx=(i*137.5)%canvas.width,sy=(i*97.3)%canvas.height;
+        ctx.beginPath();ctx.arc(sx,sy,1,0,Math.PI*2);ctx.fill();
+    }
+    
+    // Field glow
+    if(stars.length>0){
+        const x=canvas.width/2,y=canvas.height/2;
+        const grad=ctx.createRadialGradient(x,y,0,x,y,Math.min(canvas.width,canvas.height)*0.5);
+        grad.addColorStop(0,'#0a0a2a');
+        grad.addColorStop(1,'#05050f');
+        ctx.fillStyle=grad;ctx.fillRect(0,0,canvas.width,canvas.height);
+    }
+    
+    // Map stars to canvas
+    const margin=100;
+    const w=canvas.width-margin*2,h=canvas.height-margin*2;
+    const mapped=stars.map(s=>({...s,x:margin+s.x*w,y:margin+s.y*h}));
+    
+    // Draw field connections
+    for(let i=0;i<mapped.length;i++){
+        for(let j=i+1;j<mapped.length;j++){
+            const a=mapped[i],b=mapped[j];
+            const dx=a.x-b.x,dy=a.y-b.y;
+            const dist=Math.sqrt(dx*dx+dy*dy);
+            const maxDist=Math.min(w,h)*0.3;
+            if(dist<maxDist){
+                const glow=Math.min(a.brightness,b.brightness)*(1-dist/maxDist);
+                const eA=emergence.find(e=>e.name===a.name);
+                const eB=emergence.find(e=>e.name===b.name);
+                const emergent=(eA&&eA.epsilon>0.7)||(eB&&eB.epsilon>0.7);
+                ctx.strokeStyle=emergent?`rgba(255,50,50,${glow*0.2})`:`rgba(100,100,255,${glow*0.15})`;
+                ctx.lineWidth=glow*1.5;
+                ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+            }
+        }
+    }
+    
+    // Draw stars
+    mapped.forEach(s=>{
+        const e=emergence.find(e=>e.name===s.name);
+        const eps=e?e.epsilon:0;
+        const isEm=eps>0.9;
+        const isAp=eps>0.7;
+        const color=isEm?'#ff4444':isAp?'#ffaa00':'#44ccff';
+        drawStar(s.x,s.y,8+Math.sqrt(s.tiles)*2,s.brightness,color,isEm||isAp?s.name:'',isEm);
+    });
+    
+    requestAnimationFrame(draw);
+}
+
+// Click to show room info
+canvas.addEventListener('click',e=>{
+    const rect=canvas.getBoundingClientRect();
+    const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+    const margin=100,w=canvas.width-margin*2,h=canvas.height-margin*2;
+    let found=null;
+    for(const s of stars){
+        const sx=margin+s.x*w,sy=margin+s.y*h;
+        if(Math.abs(mx-sx)<20&&Math.abs(my-sy)<20){found=s;break;}
+    }
+    const info=document.getElementById('info');
+    if(found){
+        const e=emergence.find(e=>e.name===found.name);
+        const eps=e?e.epsilon:0;
+        document.getElementById('infoName').textContent=found.name;
+        document.getElementById('infoEps').innerHTML=`ε = ${eps.toFixed(2)} <span style="color:${eps>0.9?'#ff4444':eps>0.7?'#ffaa00':'#44ff44'}">${eps>0.9?'EMERGENT':eps>0.7?'APPROACHING':'STABLE'}</span>`;
+        document.getElementById('infoMeta').textContent=`${found.tiles} tiles`;
+        info.style.display='block';
+    }else{info.style.display='none';}
+});
+
+async function load(){
+    try{
+        const [c,e]=await Promise.all([
+            fetch('/api/constellation').then(r=>r.json()),
+            fetch('/api/emergence').then(r=>r.json())
+        ]);
+        stars=c.stars||[];
+        emergence=e.rooms||[];
+        document.getElementById('tileCount').textContent=c.total_tiles||'...';
+    }catch(err){console.log('loading...')}
+}
+
+load(); setInterval(load,30000);
+draw();
+</script></body></html>
